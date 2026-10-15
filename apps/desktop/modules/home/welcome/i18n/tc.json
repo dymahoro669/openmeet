@@ -1,0 +1,12 @@
+{
+  "page.title": "歡迎 · OpenMeet",
+  "app.greeting": "{name}，歡迎來到 {place}",
+  "section.toolbar": "應用工具列",
+  "section.services": "服務宿主",
+  "section.bridge": "橋接與安全",
+  "label.scene": "觸發延遲載入事件",
+  "label.shareIcon": "分享圖示（隨深色模式切換）",
+  "env": "環境：{lang} · {theme} · {density}",
+  "theme.dark": "深色",
+  "theme.light": "淺色"
+}

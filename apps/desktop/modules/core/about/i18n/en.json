@@ -1,0 +1,6 @@
+{
+  "page.title": "About · OpenMeet",
+  "about.subtitle": "Module core/about · opened through scheme routing",
+  "about.internalRoute": "This module also owns an internal (non-exported) route",
+  "about.back": "Back"
+}

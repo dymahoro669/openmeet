@@ -1,0 +1,12 @@
+{
+  "name": "about",
+  "path": "about_module",
+  "version": "0.1.0",
+  "group": "core",
+  "description": "关于页",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [
+    { "name": "openmeet://page/about", "exported": true },
+    { "name": "openmeet://page/about/license" }
+  ]
+}

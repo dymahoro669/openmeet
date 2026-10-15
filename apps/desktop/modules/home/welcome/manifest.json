@@ -1,0 +1,9 @@
+{
+  "name": "welcome",
+  "path": "welcome_module",
+  "version": "0.1.0",
+  "group": "home",
+  "description": "首页欢迎页",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [{ "name": "openmeet://page/welcome", "exported": true }]
+}

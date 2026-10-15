@@ -1,0 +1,12 @@
+{
+  "icon.share": [
+    { "path": "icon-share.svg" },
+    { "path": "icon-share-dark.svg", "dark": true },
+    { "path": "icon-share-xxhdpi.svg", "density": "xxhdpi" },
+    { "path": "icon-share-dark-xxhdpi.svg", "dark": true, "density": "xxhdpi" }
+  ],
+  "icon.mark": [
+    { "path": "icon-share.svg" },
+    { "path": "icon-share-dark.svg", "dark": true }
+  ]
+}

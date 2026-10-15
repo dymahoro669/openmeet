@@ -1,0 +1,18 @@
+{
+  "name": "caption",
+  "path": "caption_module",
+  "version": "0.1.0",
+  "group": "built_in_apps",
+  "description": "会议字幕（占位模块：声明能力边界，不实现识别）",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [
+    { "name": "openmeet://page/inmeeting/caption", "exported": true }
+  ],
+  "commands": [
+    "Caption_CallFuncGetCaptionInfo",
+    "Caption_CallFuncGetCaptionCount",
+    "Caption_CallFuncControlShow",
+    "Caption_EventCaptionWholeClick"
+  ],
+  "activation_events": ["scene:in_meeting"]
+}

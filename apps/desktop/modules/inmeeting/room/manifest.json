@@ -1,0 +1,16 @@
+{
+  "name": "room",
+  "path": "room_module",
+  "version": "0.1.0",
+  "group": "inmeeting",
+  "description": "会中界面（WebRTC 采集 + 回环、成员列表、共享屏幕）",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [{ "name": "openmeet://page/inmeeting", "exported": true }],
+  "exclude_build": [{ "platform": ["Android", "iOS", "OSX", "Linux"] }],
+  "activation_events": ["scene:in_meeting"],
+  "contributes": {
+    "contributes:inmeeting.bottombar": [
+      { "extension": "room:extension:inmeeting.bottombar.controls", "platform": ["desktop"] }
+    ]
+  }
+}

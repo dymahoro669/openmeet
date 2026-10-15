@@ -1,0 +1,33 @@
+{
+  "name": "openmeet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenMeet — modular meeting app (architecture-level reimplementation study)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "tsc -b && node tools/stage-modules.mjs",
+    "dev": "npm run build && npm run start -w @openmeet/shell",
+    "start": "npm run start -w @openmeet/shell",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e:phase8": "node tools/phase8-e2e.mjs",
+    "e2e:phase9": "node tools/phase9-e2e.mjs",
+    "e2e:phase10": "node tools/phase10-e2e.mjs",
+    "build:dry": "tsc -b && node tools/stage-modules.mjs --dry",
+    "stage": "node tools/stage-modules.mjs",
+    "runtime": "node tools/make-runtime.mjs",
+    "start:runtime": "node tools/launch.mjs",
+    "package:root": "node tools/make-package-root.mjs",
+    "pack:dir": "npm run runtime && npm run package:root && electron-builder --projectDir packaging -c electron-builder.yml --win --dir",
+    "pack:installer": "npm run runtime && npm run package:root && electron-builder --projectDir packaging -c electron-builder.yml --win nsis"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "electron-builder": "^26.15.3",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.9"
+  }
+}

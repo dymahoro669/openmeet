@@ -1,0 +1,9 @@
+{
+  "name": "@openmeet/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenMeet desktop app assembly: feature modules and app resources",
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@openmeet/kernel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Module system, scheme router, extension points, services host",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

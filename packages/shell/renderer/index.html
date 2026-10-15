@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'"
+    />
+    <title>OpenMeet</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        margin: 0;
+      }
+      main { text-align: center; }
+      h1 { font-size: 1.6rem; margin: 0 0 0.25rem; }
+      p { color: gray; margin: 0.25rem 0; }
+      code {
+        font-family: ui-monospace, Consolas, monospace;
+        padding: 0.15rem 0.4rem;
+        border-radius: 4px;
+        background: rgba(127, 127, 127, 0.15);
+      }
+      #result[data-ok='true'] { color: seagreen; font-weight: 600; }
+      #result[data-ok='false'] { color: crimson; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>OpenMeet</h1>
+      <p>Phase 0 — 工程地基 / architecture shell</p>
+      <p>contextIsolation + preload bridge smoke test:</p>
+      <p>
+        <code>window.native.ping()</code> →
+        <code id="result" data-ok="false">pending…</code>
+      </p>
+    </main>
+    <script src="index.js"></script>
+  </body>
+</html>

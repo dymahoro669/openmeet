@@ -1,0 +1,19 @@
+{
+  "name": "quick_actions",
+  "path": "quick_actions_module",
+  "version": "0.1.0",
+  "group": "inmeeting",
+  "description": "会中快捷操作（演示扩展点贡献与懒加载）",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [{ "name": "openmeet://page/inmeeting/quick_actions" }],
+  "contributes": {
+    "contributes:app.toolbar": [
+      {
+        "extension": "quick_actions:extension:app.toolbar.share",
+        "platform": ["desktop"]
+      }
+    ]
+  },
+  "activation_events": ["scene:home_tab_init"],
+  "exclude_build": [{ "platform": ["Linux"] }]
+}

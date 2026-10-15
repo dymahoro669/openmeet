@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "modules",
+    "types": ["node"]
+  },
+  "include": ["modules/**/*.ts"],
+  "references": [{ "path": "../../packages/kernel" }]
+}

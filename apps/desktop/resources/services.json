@@ -1,0 +1,14 @@
+[
+  {
+    "module_name": "utility",
+    "host_name": "utility",
+    "run_type": "instant",
+    "services": ["system_open"]
+  },
+  {
+    "module_name": "signal",
+    "host_name": "signal",
+    "run_type": "instant",
+    "services": ["meeting_signal"]
+  }
+]

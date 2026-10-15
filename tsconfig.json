@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/kernel" },
+    { "path": "packages/bridge" },
+    { "path": "packages/resources" },
+    { "path": "packages/shell" },
+    { "path": "apps/desktop" }
+  ]
+}

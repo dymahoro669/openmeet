@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>会议记录 · OpenMeet</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        margin: 0; min-height: 100vh; padding: 2rem 1rem;
+      }
+      main { max-width: 52rem; margin: 0 auto; }
+      h1 { margin: 0 0 0.3rem; }
+      p { color: gray; margin: 0.3rem 0; }
+      table { width: 100%; border-collapse: collapse; margin-top: 1.2rem; }
+      th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid rgba(127,127,127,0.3); }
+      th { font-weight: 600; font-size: 0.85rem; color: gray; }
+      td { font-size: 0.92rem; }
+      .empty { color: gray; padding: 1rem 0; }
+      #err { color: crimson; font-weight: 600; }
+      button { margin-top: 1.2rem; padding: 0.45rem 1.2rem; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>会议记录</h1>
+      <p>数据由 <code>meetlog</code> 组写入 SQLite（sql.js/WASM），路径
+        <code id="storePath">…</code></p>
+      <p id="err"></p>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>会议号</th>
+            <th>标题</th>
+            <th>开始</th>
+            <th>结束</th>
+            <th>成员数</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" class="empty">（暂无记录）</p>
+      <button id="back">返回主页</button>
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

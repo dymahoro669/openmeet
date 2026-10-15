@@ -1,0 +1,10 @@
+{
+  "name": "join",
+  "path": "join_module",
+  "version": "0.1.0",
+  "group": "inmeeting",
+  "description": "加入会议",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [{ "name": "openmeet://page/inmeeting/join", "exported": true }],
+  "activation_events": ["scene:home_tab_init"]
+}

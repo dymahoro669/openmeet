@@ -1,0 +1,12 @@
+{
+  "page.title": "Welcome · OpenMeet",
+  "app.greeting": "{name}, welcome to {place}",
+  "section.toolbar": "App toolbar",
+  "section.services": "Service host",
+  "section.bridge": "Bridge & security",
+  "label.scene": "Lazy-load trigger",
+  "label.shareIcon": "Share icon (follows theme)",
+  "env": "Environment: {lang} · {theme} · {density}",
+  "theme.dark": "dark",
+  "theme.light": "light"
+}

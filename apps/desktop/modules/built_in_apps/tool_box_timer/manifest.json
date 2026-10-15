@@ -1,0 +1,17 @@
+{
+  "name": "tool_box_timer",
+  "path": "tool_box_timer_module",
+  "version": "0.1.0",
+  "group": "built_in_apps",
+  "description": "会议计时器",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [
+    { "name": "openmeet://page/inmeeting/tool_box_timer", "exported": true }
+  ],
+  "contributes": {
+    "contributes:app.toolbar": [
+      { "extension": "tool_box_timer:extension:app.toolbar.timer", "platform": ["desktop"] }
+    ]
+  },
+  "activation_events": ["scene:in_meeting", "scene:home_tab_init"]
+}

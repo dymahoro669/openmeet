@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>会议中 · OpenMeet</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+      }
+      header {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 0.6rem 1rem; border-bottom: 1px solid rgba(127,127,127,0.35);
+      }
+      #roleBadge {
+        margin-left: 0.5rem; padding: 0.1rem 0.45rem; border-radius: 999px;
+        font-size: 0.72rem; font-weight: 600; border: 1px solid currentColor;
+      }
+      #roleBadge[data-role='host'] { color: #b8860b; }
+      #roleBadge[data-role='cohost'] { color: #2e7d32; }
+      #roleBadge[data-role='participant'] { color: #607d8b; }
+
+      #stage {
+        flex: 1; display: grid; place-items: center; gap: 0.8rem;
+        grid-template-columns: 1fr; padding: 1rem; min-height: 320px;
+      }
+      #stage[data-many='true'] { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+      .tile { text-align: center; position: relative; }
+      .tile video {
+        width: 320px; max-width: 90vw; border-radius: 10px;
+        background: #000; border: 1px solid rgba(127,127,127,0.35);
+      }
+      #stage[data-many='true'] .tile video { width: 100%; }
+      .tile h3 { margin: 0.4rem 0 0; font-size: 0.85rem; font-weight: 500; }
+      .tile h3 .badge { margin-left: 0.3rem; }
+      /* speaking highlight — UpdateSelfSpeak, transient so it never persists */
+      .tile[data-speaking='true'] video { outline: 3px solid seagreen; }
+
+      #watermark {
+        position: fixed; inset: 0; display: none; pointer-events: none;
+        align-items: center; justify-content: center;
+        font-size: 1.6rem; z-index: 5;
+        /* A white halo so the watermark stays readable over both the dark
+           video tiles and the light page background. */
+        color: rgba(120, 120, 120, 0.55);
+        text-shadow: 0 0 4px rgba(255, 255, 255, 0.85), 0 0 10px rgba(255, 255, 255, 0.6);
+      }
+      #watermark[data-on='true'] { display: flex; }
+
+      aside {
+        border-top: 1px solid rgba(127,127,127,0.35);
+        padding: 0.6rem 1rem; font-size: 0.9rem;
+      }
+      #members { margin: 0 0 0.6rem; padding-left: 0; list-style: none; }
+      .member {
+        display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
+        padding: 0.25rem 0;
+      }
+      .member + .member { border-top: 1px dashed rgba(127,127,127,0.25); }
+      .member .name { font-weight: 600; }
+      .member[data-speaking='true'] .name { color: seagreen; }
+      .member .actions { margin-left: auto; display: flex; gap: 0.25rem; }
+      .member .actions button { padding: 0.15rem 0.45rem; font-size: 0.75rem; cursor: pointer; }
+      .badge { font-size: 0.7rem; padding: 0.05rem 0.35rem; border-radius: 999px;
+               border: 1px solid currentColor; }
+      .badge[data-role='host'] { color: #b8860b; }
+      .badge[data-role='cohost'] { color: #2e7d32; }
+      .tag { font-size: 0.75rem; color: #607d8b; }
+      .tag[data-tone='bad'] { color: #c0392b; }
+      .tag[data-tone='good'] { color: seagreen; }
+
+      #controls, #selfBar { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+      #selfBar { padding-top: 0.4rem; border-top: 1px dashed rgba(127,127,127,0.25); }
+      #waitingRoom {
+        display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+        padding: 0.4rem 0; margin-bottom: 0.4rem;
+        border-top: 1px dashed rgba(127,127,127,0.25);
+        border-bottom: 1px dashed rgba(127,127,127,0.25);
+      }
+      #waitingRoom .member { flex-basis: 100%; }
+      #selfBar .label, #waitingRoom .label { font-size: 0.75rem; color: #607d8b; align-self: center; }
+      button { padding: 0.45rem 1rem; cursor: pointer; }
+      button[data-on='false'] { opacity: 0.65; }
+      #status { color: gray; margin: 0.5rem 0 0; font-size: 0.85rem; }
+      #status[data-ok='false'] { color: crimson; font-weight: 600; }
+      #status[data-ok='true'] { color: seagreen; }
+    </style>
+  </head>
+  <body>
+    <div id="watermark"></div>
+
+    <header>
+      <strong><span id="meetingTitle">会议中</span><span id="roleBadge" data-role="participant">参会者</span></strong>
+      <span id="connectionState">—</span>
+    </header>
+
+    <div id="stage" data-many="false">
+      <div class="tile" id="localTile">
+        <video id="localVideo" autoplay playsinline muted></video>
+        <h3>我（本地预览 · getUserMedia）</h3>
+      </div>
+      <!-- remote tiles are appended here, one per publishing member -->
+    </div>
+
+    <aside>
+      <ul id="members"></ul>
+
+      <div id="waitingRoom" hidden>
+        <span class="label">等候室</span>
+      </div>
+
+      <div id="selfBar">
+        <span class="label">会中操作</span>
+        <button id="toggleHand" data-on="false">举手</button>
+        <button id="toggleShareAudio" data-on="false">共享音频</button>
+        <button id="toggleVideoPause" data-on="false">暂停视频</button>
+        <span id="hostOnly" hidden>
+          <button id="toggleWatermark" data-on="false">开启水印</button>
+        </span>
+      </div>
+
+      <div id="controls">
+        <button id="toggleMute" data-on="true">静音</button>
+        <button id="toggleCamera" data-on="false">开启摄像头</button>
+        <button id="toggleShare" data-on="false">共享屏幕</button>
+        <button id="leave">离开会议</button>
+      </div>
+      <p id="status"></p>
+    </aside>
+
+    <script src="page.js"></script>
+  </body>
+</html>

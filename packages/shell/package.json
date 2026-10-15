@@ -1,0 +1,21 @@
+{
+  "name": "@openmeet/shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Electron main process, preload bridge, window management",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@types/sql.js": "^1.4.11",
+    "@types/ws": "^8.18.1",
+    "electron": "^33.0.0"
+  },
+  "dependencies": {
+    "sql.js": "^1.15.0",
+    "werift": "^0.25.0",
+    "ws": "^8.18.3"
+  }
+}

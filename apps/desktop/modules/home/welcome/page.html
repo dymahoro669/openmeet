@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Welcome · OpenMeet</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        display: grid; place-items: center; min-height: 100vh; margin: 0;
+      }
+      main { text-align: center; max-width: 44rem; }
+      h1 { margin: 0 0 0.25rem; }
+      p { color: gray; margin: 0.3rem 0; }
+      code {
+        font-family: ui-monospace, Consolas, monospace;
+        padding: 0.15rem 0.4rem; border-radius: 4px;
+        background: rgba(127,127,127,0.15);
+      }
+      button { padding: 0.4rem 1rem; font-size: 0.9rem; cursor: pointer; }
+      #toolbar {
+        display: flex; gap: 0.5rem; justify-content: center;
+        min-height: 2.2rem; align-items: center; margin-top: 1rem;
+        padding: 0.5rem; border: 1px dashed rgba(127,127,127,0.4);
+        border-radius: 8px;
+      }
+      #toolbar .empty { color: gray; font-size: 0.85rem; }
+      #toolbar button { background: none; border: 1px solid currentColor; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1><img id="shareIcon" width="22" height="22" alt="" /> <span id="title">…</span></h1>
+      <p id="greet">…</p>
+      <p id="envline">…</p>
+      <p>模块 <code>home/welcome</code> · 由 OpenMeet 模块系统加载</p>
+      <p>scheme: <code>openmeet://page/welcome</code>（exported: true）</p>
+      <p>桥接测试 <code>window.native.ping()</code> → <code id="ping">…</code></p>
+
+      <p>应用工具栏（扩展点 <code>contributes:app.toolbar</code>）：</p>
+      <div id="toolbar"><span class="empty">loading…</span></div>
+      <p>触发懒加载事件：<code>scene:home_tab_init</code>
+        → <code>inmeeting/quick_actions</code> 加载并贡献按钮</p>
+
+      <p>服务宿主 <code>services.json</code> → <code>utility</code> 进程（pid
+        <code id="pid">…</code>）：</p>
+      <p><button id="openHome">system_open.openHome（独立进程打开用户目录）</button></p>
+      <p><code id="svc">…</code></p>
+
+      <p>桥与安全（Phase 4）：</p>
+      <p><button id="openGuest">打开受限远程页（白名单演示）</button>
+         <button id="callBridge">native.call('app','getInfo')</button></p>
+      <p><code id="br">…</code></p>
+
+      <button id="go">导航到 openmeet://page/about</button>
+      <p>
+        <button id="goJoin">加入会议（Phase 6）</button>
+        <button id="goRecords">会议记录</button>
+        <button id="goTimer">计时器</button>
+        <button id="goCaption">字幕（占位）</button>
+      </p>
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>

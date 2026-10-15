@@ -1,0 +1,9 @@
+# The sources are LF today; pin that so a Windows autocrlf checkout cannot
+# silently rewrite them and turn every later diff into a whole-file change.
+* text=auto eol=lf
+
+# binaries that must never be line-ending normalised
+*.png binary
+*.ico binary
+*.zip binary
+*.asar binary

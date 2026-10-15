@@ -1,0 +1,11 @@
+{
+  "name": "@openmeet/bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "JS↔native bridge: domain plugins, API allowlist, URL policy",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

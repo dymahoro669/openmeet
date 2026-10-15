@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# TypeScript / build output (tsc -b writes packages/*/dist)
+dist/
+*.tsbuildinfo
+
+# electron-builder artefacts — all regenerated, none are sources:
+#   packaging/   ← tools/make-package-root.mjs (rmSync + rebuild; the config
+#                  source of truth is electron-builder.yml in the repo root)
+#   runtime/     ← tools/make-runtime.mjs
+#   dist-package*/ out-*/ OpenMeet-*-win-x64*  ← electron-builder output
+packaging/
+runtime/
+dist-package/
+dist-package-new/
+out-*/
+OpenMeet-*-win-x64/
+OpenMeet-*-win-x64.zip
+
+# dev-only screenshots produced while verifying a phase
+phase*-room.png
+phase*-waitingroom.png
+
+npm-debug.log*
+.DS_Store

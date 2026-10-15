@@ -1,0 +1,11 @@
+{
+  "name": "records",
+  "path": "records_module",
+  "version": "0.1.0",
+  "group": "meetlog",
+  "description": "会议记录",
+  "dependencies": { "runtime": "0.1.0" },
+  "schemes": [{ "name": "openmeet://page/records", "exported": true }],
+  "activation_events": ["on_startup_finished"],
+  "exclude_build": [{ "channel": ["Overseas", "PrivateSdk"] }]
+}

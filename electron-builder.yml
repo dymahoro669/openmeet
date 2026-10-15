@@ -1,0 +1,49 @@
+# electron-builder configuration
+#
+# Packaging input is the *versioned runtime* produced by
+#   npm run runtime      (→ runtime/<version>/)
+# laid out as runtime/0.1.0/shell (the Electron app) — the same indirection a
+# thin launcher has at run time (docs/01 §1).
+appId: io.github.openmeet.desktop
+productName: OpenMeet
+copyright: OpenMeet — architecture reimplementation study
+
+directories:
+  output: ../dist-package
+  buildResources: ../build-resources
+
+files:
+  # Everything staged by tools/make-package-root.mjs
+  - "**/*"
+  - "!**/*.map"
+  # The runtime ships its own dependency closure under shell/node_modules
+  # (workspace packages are not resolvable from the npm registry, so
+  # electron-builder must copy them as plain files rather than resolve them).
+  - "shell/node_modules/**/*"
+
+# sql.js loads its WASM binary at runtime; keep it outside the archive so the
+# loader reads a real file.
+asarUnpack:
+  - "**/*.wasm"
+
+win:
+  target:
+    # NSIS installer; `--dir` in the scripts produces the unpacked tree only.
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  # Unsigned builds: no certificate is configured in this repository.
+  # Set CSC_LINK/CSC_KEY_PASSWORD in the environment to sign releases.
+  createDesktopShortcut: true
+  shortcutName: OpenMeet
+
+# No code-signing certificate ships with this repo, so signing is opt-in via
+# environment (CSC_LINK / CSC_KEY_PASSWORD) and auto-update needs an update
+# server (electron-updater publish config) that a local study build has no
+# reason to run.
+publish: null

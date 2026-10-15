@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>计时器 · OpenMeet</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        display: grid; place-items: center; min-height: 100vh; margin: 0;
+      }
+      main { text-align: center; }
+      h1 { margin: 0 0 1rem; font-size: 1.3rem; }
+      #time { font-size: 3.4rem; font-variant-numeric: tabular-nums; margin: 0.5rem 0 1rem; }
+      #time[data-running='true'] { color: seagreen; }
+      input, select {
+        font-size: 1rem; padding: 0.4rem; margin: 0 0.2rem;
+      }
+      button { padding: 0.45rem 1.1rem; margin: 0.2rem; cursor: pointer; }
+      p { color: gray; font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>会议计时器</h1>
+      <p>模块 <code>built_in_apps/tool_box_timer</code></p>
+      <div id="time" data-running="false">00:00</div>
+      <p>
+        <select id="preset">
+          <option value="60">1 分钟</option>
+          <option value="300" selected>5 分钟</option>
+          <option value="600">10 分钟</option>
+          <option value="1800">30 分钟</option>
+        </select>
+        <input id="custom" type="number" min="1" max="7200" placeholder="自定义秒数" />
+      </p>
+      <p>
+        <button id="start">开始</button>
+        <button id="pause">暂停</button>
+        <button id="reset">重置</button>
+      </p>
+      <p id="contribution"></p>
+      <p><button id="back">返回主页</button></p>
+    </main>
+    <script src="page.js"></script>
+  </body>
+</html>
