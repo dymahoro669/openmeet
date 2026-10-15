@@ -16,6 +16,7 @@
     "e2e:phase8": "node tools/phase8-e2e.mjs",
     "e2e:phase9": "node tools/phase9-e2e.mjs",
     "e2e:phase10": "node tools/phase10-e2e.mjs",
+    "e2e:phase11": "node tools/phase11-e2e.mjs",
     "build:dry": "tsc -b && node tools/stage-modules.mjs --dry",
     "stage": "node tools/stage-modules.mjs",
     "runtime": "node tools/make-runtime.mjs",

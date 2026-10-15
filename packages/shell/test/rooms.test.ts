@@ -546,3 +546,139 @@ describe('MeetingRooms admission (Phase 10, docs 09 §6 step 2)', () => {
   });
 });
 
+/**
+ * Phase 11 — what a reconnect is allowed to assume.
+ *
+ * The reversed client's rule is that signalling is authoritative and the media
+ * channel follows it (docs/09 §6 `rejoin_channel_on_xmpp_join_success_`). In
+ * practice that means a returning client is *not* the same client as before:
+ * it has a new connection, so it must redo admission to get a token.
+ */
+describe('MeetingRooms after a drop (Phase 11, rejoin semantics)', () => {
+  function admitAndJoin(rooms: MeetingRooms, conn: string, user: string, group = 'rj') {
+    rooms.login(conn, user);
+    const a = rooms.requestAdmission(conn, group, {
+      user_id: user,
+      nickname: user,
+      device_info: DEVICE,
+    });
+    rooms.joinGroup(conn, group, { user_id: user, nickname: user, device_info: DEVICE }, a.token);
+    return a;
+  }
+
+  it('a dropped member is gone from the group, as before', () => {
+    const rooms = new MeetingRooms();
+    admitAndJoin(rooms, 'c1', 'host');
+    admitAndJoin(rooms, 'c2', 'peer');
+    const dropped = rooms.dropConnection('c2');
+    expect(dropped?.left.user_id).toBe('peer');
+    expect(rooms.members('rj').map((m) => m.user_id)).toEqual(['host']);
+  });
+
+  it('the returning connection must redo admission — the old token is dead', () => {
+    const rooms = new MeetingRooms();
+    admitAndJoin(rooms, 'c1', 'host');
+    const first = admitAndJoin(rooms, 'c2', 'peer');
+
+    rooms.dropConnection('c2');
+
+    // Same person, brand new connection: no token, so no way back in.
+    rooms.login('c3', 'peer');
+    expect(() =>
+      rooms.joinGroup('c3', 'rj', { user_id: 'peer', nickname: 'peer', device_info: DEVICE }),
+    ).toThrow(/joinMeeting first/);
+    // Even replaying the consumed token from the previous session is refused.
+    expect(() =>
+      rooms.joinGroup('c3', 'rj', { user_id: 'peer', nickname: 'peer', device_info: DEVICE }, first.token),
+    ).toThrow(/invalid media_auth_token/);
+
+    const again = rooms.requestAdmission('c3', 'rj', {
+      user_id: 'peer',
+      nickname: 'peer',
+      device_info: DEVICE,
+    });
+    expect(again.admission).toBe('granted');
+    rooms.joinGroup('c3', 'rj', { user_id: 'peer', nickname: 'peer', device_info: DEVICE }, again.token);
+    expect(rooms.members('rj').map((m) => m.user_id)).toEqual(['host', 'peer']);
+  });
+
+  it('a coming-back member is a participant again, host hands the role on', () => {
+    const rooms = new MeetingRooms();
+    admitAndJoin(rooms, 'c1', 'host');
+    admitAndJoin(rooms, 'c2', 'peer');
+    rooms.setCoHost('c1', 'peer', true);
+    expect(rooms.roleOf('c2')).toBe('cohost');
+
+    rooms.dropConnection('c2');
+    rooms.login('c3', 'peer');
+    const a = rooms.requestAdmission('c3', 'rj', {
+      user_id: 'peer',
+      nickname: 'peer',
+      device_info: DEVICE,
+    });
+    rooms.joinGroup('c3', 'rj', { user_id: 'peer', nickname: 'peer', device_info: DEVICE }, a.token);
+
+    // Roles are per-connection state, not per-person state: rejoining starts
+    // over as a plain attendee. Only a host *handing over* transfers a role.
+    expect(rooms.roleOf('c3')).toBe('participant');
+  });
+
+  it('a reconnect into a meeting with the waiting room open gets held again', () => {
+    const rooms = new MeetingRooms();
+    admitAndJoin(rooms, 'c1', 'host');
+    admitAndJoin(rooms, 'c2', 'peer');
+    rooms.setWaitingRoom('c1', true);
+    rooms.dropConnection('c2');
+
+    rooms.login('c3', 'peer');
+    const a = rooms.requestAdmission('c3', 'rj', {
+      user_id: 'peer',
+      nickname: 'peer',
+      device_info: DEVICE,
+    });
+    expect(a.admission).toBe('waiting_room');
+  });
+
+  it('a meeting that ended takes its waiting-room policy with it', () => {
+    const rooms = new MeetingRooms();
+    admitAndJoin(rooms, 'c1', 'host');
+    rooms.setWaitingRoom('c1', true);
+    expect(rooms.isWaitingRoomOpen('rj')).toBe(true);
+
+    rooms.dropConnection('c1');
+    expect(rooms.isWaitingRoomOpen('rj')).toBe(false);
+
+    // A fresh meeting has nobody to hold anyone, so the next requester is in.
+    rooms.login('c2', 'new');
+    const a = rooms.requestAdmission('c2', 'rj', {
+      user_id: 'new',
+      nickname: 'new',
+      device_info: DEVICE,
+    });
+    expect(a.admission).toBe('granted');
+  });
+
+  it('a reconnect negotiates media config against live membership', () => {
+    const rooms = new MeetingRooms();
+    admitAndJoin(rooms, 'c1', 'host');
+    expect(rooms.mediaConfigFor('rj').video.width).toBe(640);
+
+    for (let i = 2; i <= 7; i += 1) admitAndJoin(rooms, `c${i}`, `u${i}`);
+    expect(rooms.mediaConfigFor('rj').video.width).toBe(320);
+
+    // Two leave → 5 live members, which is back under the threshold. The next
+    // admission is negotiated against the room as it is *now*, not as it was
+    // when the previous client last asked.
+    rooms.dropConnection('c6');
+    rooms.dropConnection('c7');
+    rooms.login('c8', 'u8');
+    const a = rooms.requestAdmission('c8', 'rj', {
+      user_id: 'u8',
+      nickname: 'u8',
+      device_info: DEVICE,
+    });
+    expect(a.mediaConfig?.video.width).toBe(640);
+    expect(a.mediaConfig?.video.max_bitrate).toBe(500_000);
+  });
+});
+

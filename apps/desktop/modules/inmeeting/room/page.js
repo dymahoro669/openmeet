@@ -59,8 +59,14 @@ const state = {
   mediaConfig: null,
   /** media_auth_token issued by joinMeeting; joinGroup must present it */
   mediaAuthToken: null,
-  /** server-declared signalling endpoints (Phase 10; racing lands in Phase 11) */
+  /** server-declared signalling endpoints (Phase 10; raced from Phase 11 on) */
   endpoints: [],
+  /** false while the socket is down; the status line says so explicitly */
+  connected: false,
+  /** successful reconnects this session — observable, and asserted in e2e */
+  reconnects: 0,
+  /** set by 「离开会议」/被踢 so a deliberate exit never triggers a reconnect */
+  leaving: false,
   /** waiting room, host-side view */
   waitingRoom: { open: false, entries: [] },
 };
@@ -104,6 +110,7 @@ function applySnapshot({ members, setting }) {
 }
 
 function render() {
+  pruneSubscriptions();
   renderIdentity();
   renderSelfControls();
   renderMembers();
@@ -121,7 +128,8 @@ function render() {
  */
 function showSignallingLine() {
   const peers = [...state.members.values()].filter((m) => m.user_id !== state.userId).length;
-  connStateEl.textContent = `信令 ${state.serverUrl} ｜ 群内 ${peers + 1} 人 ｜ ${
+  const link = state.connected ? '' : '（已断开）';
+  connStateEl.textContent = `信令 ${state.serverUrl}${link} ｜ 群内 ${peers + 1} 人 ｜ ${
     state.pubPc?.connectionState ?? '未发布'
   }${state.subs.size ? ` +${state.subs.size} 路订阅` : ''}`;
 }
@@ -229,6 +237,25 @@ function renderMembers() {
   }
 }
 
+/**
+ * Drop subscriptions whose publisher is no longer in the group.
+ *
+ * A peer that reconnects comes back as a *new* connection id, so the server
+ * sends a fresh subscribe offer — but the old sub PC is keyed by the dead id
+ * and would otherwise sit there for the rest of the session, holding a peer
+ * connection open and inflating the "+N 路订阅" counter. Snapshots always carry
+ * the full member list, so a publisher missing from it has genuinely left.
+ */
+function pruneSubscriptions() {
+  for (const [publisherConn, sub] of [...state.subs]) {
+    const userId = sub.publisher?.user_id;
+    if (!userId || state.members.has(userId)) continue;
+    sub.pc.close();
+    sub.tile?.remove();
+    state.subs.delete(publisherConn);
+  }
+}
+
 function renderRemoteTiles() {
   for (const [, sub] of state.subs) {
     if (!sub.tile) continue;
@@ -278,18 +305,214 @@ function mirrorToHost() {
 
 // ---- WebSocket signalling (TIM-group analogue) --------------------------------
 
-function wsConnect(url) {
+/**
+ * Access is staged, not single-shot (docs/09 §6 `PereStageAddrData` /
+ * `OnNetworkAccessPereConnection`): the server hands back a list of candidate
+ * addresses and the client works down it instead of giving up on the first
+ * refusal. Two candidates are in flight a beat apart, so a slow-but-alive
+ * address still beats a fast-dead one.
+ */
+const RACE = { timeoutMs: 2500, staggerMs: 250 };
+
+/**
+ * Make a socket the current one. Deliberately separate from `connectOnce`:
+ * a race has speculative sockets in flight, and only the winner may become
+ * the live connection — otherwise a probe quietly replaces the real one.
+ */
+function adoptSocket(ws) {
+  ws.onmessage = (e) => onWire(JSON.parse(e.data));
+  ws.onclose = () => {
+    state.connected = false;
+    if (state.leaving) return;
+    connStateEl.textContent = `信令 ${state.serverUrl} 已断开，正在重连…`;
+    void reconnectLoop();
+  };
+  state.ws = ws;
+  return ws;
+}
+
+/** Open one socket. Attaches no wire handlers — the caller adopts the winner. */
+function connectOnce(url, timeoutMs) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
-    ws.onopen = () => resolve(ws);
-    ws.onerror = () => reject(new Error(`无法连接信令服务器 ${url}`));
-    ws.onmessage = (e) => onWire(JSON.parse(e.data));
-    ws.onclose = () => {
-      setStatus(`与信令服务器 ${state.serverUrl} 的连接已断开`, false);
-      connStateEl.textContent = `信令 ${state.serverUrl} 已断开`;
+    const timer = setTimeout(() => {
+      ws.close();
+      reject(new Error(`${url} 连接超时`));
+    }, timeoutMs);
+    ws.onopen = () => {
+      clearTimeout(timer);
+      resolve(ws);
     };
-    state.ws = ws;
+    ws.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error(`${url} 无法连接`));
+    };
   });
+}
+
+/**
+ * Try the candidate endpoints in order, overlapping them slightly. Resolves
+ * with the socket **and** the URL that won — which endpoint actually answered
+ * is worth showing, because Phase 8's two-machines bug was invisible precisely
+ * for lack of that.
+ */
+function connectWithRace(urls, { timeoutMs = RACE.timeoutMs, staggerMs = RACE.staggerMs } = {}) {
+  const list = [...new Set((urls || []).filter(Boolean))];
+  if (list.length === 0) return Promise.reject(new Error('没有可用的信令地址'));
+
+  return new Promise((resolve, reject) => {
+    const errors = [];
+    let index = 0;
+    let inFlight = 0;
+    let settled = false;
+
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      clearInterval(pacer);
+      reject(new Error(`所有信令地址均不可用：${errors.join('；')}`));
+    };
+
+    const start = () => {
+      if (settled || index >= list.length) {
+        if (inFlight === 0) fail();
+        return;
+      }
+      const url = list[index++];
+      inFlight += 1;
+      connectOnce(url, timeoutMs).then(
+        (ws) => {
+          inFlight -= 1;
+          if (settled) {
+            ws.close();
+            return;
+          }
+          settled = true;
+          clearInterval(pacer);
+          resolve({ ws, url });
+        },
+        (e) => {
+          inFlight -= 1;
+          errors.push(e.message);
+          if (inFlight === 0 && index >= list.length) fail();
+        },
+      );
+    };
+
+    const pacer = setInterval(start, staggerMs);
+    start(); // the first candidate goes now, not after a stagger beat
+  });
+}
+
+// ---- reconnection (IXcastReconnectDelegate analogue) ---------------------------
+
+const RECONNECT_DELAYS = [500, 1000, 2000, 4000, 8000];
+let reconnectAttempt = 0;
+let reconnecting = false;
+
+/**
+ * The reversed client's rule (docs/09 §6): **signalling is authoritative, the
+ * media channel follows it.** So on a drop we do not try to patch anything up
+ * in place — we re-establish signalling, redo admission (which mints a fresh
+ * token, because the old one was consumed) and only then rebuild the media
+ * channel, mirroring `rejoin_channel_on_xmpp_join_success_`.
+ */
+async function reconnectLoop() {
+  if (reconnecting || state.leaving) return;
+  reconnecting = true;
+  try {
+    for (;;) {
+      if (state.leaving) return;
+      const delay = RECONNECT_DELAYS[Math.min(reconnectAttempt, RECONNECT_DELAYS.length - 1)];
+      reconnectAttempt += 1;
+      setStatus(`信令连接断开，${delay / 1000}s 后重连（第 ${reconnectAttempt} 次）…`, false);
+
+      await new Promise((r) => setTimeout(r, delay));
+      if (state.leaving) return;
+
+      // The server told us which addresses it answers on; race those rather
+      // than pinning to whatever happened to work last time.
+      const candidates = state.endpoints.length ? state.endpoints : [state.serverUrl];
+      let winner;
+      try {
+        winner = await connectWithRace(candidates);
+      } catch (e) {
+        setStatus(`重连失败：${e.message}`, false);
+        continue;
+      }
+
+      state.serverUrl = winner.url;
+      adoptSocket(winner.ws);
+      state.connected = true;
+      setStatus(`信令已重连 ${winner.url}，正在重新入会…`);
+      try {
+        await rejoinAfterReconnect();
+        reconnectAttempt = 0;
+        state.reconnects += 1;
+        return;
+      } catch (e) {
+        setStatus(`重连后入会失败（${e.message}），将再次重连…`, false);
+        try {
+          state.ws.close();
+        } catch {
+          /* already gone */
+        }
+      }
+    }
+  } finally {
+    reconnecting = false;
+    // A socket that died again while we were re-joining would have been ignored
+    // by the guard above — pick the loop back up so recovery still completes.
+    if (!state.leaving && !state.connected) {
+      setTimeout(() => void reconnectLoop(), RECONNECT_DELAYS[0]);
+    }
+  }
+}
+
+/** login → joinMeeting → joinGroup → joinChannel, without re-capturing media. */
+async function rejoinAfterReconnect() {
+  for (const { pc } of state.subs.values()) pc.close();
+  state.subs.clear();
+  state.pubPc?.close();
+  state.pubPc = null;
+  for (const p of state.pending.values()) p.reject(new Error('信令已重连'));
+  state.pending.clear();
+
+  const identity = {
+    user_id: state.userId,
+    nickname: state.nickname,
+    device_info: { platform: 'desktop', app_version: '0.1.0' },
+  };
+  await wsCall('login', identity);
+  const adaptor = await wsCall('joinMeeting', {
+    group_id: state.meetingId,
+    ...identity,
+    capability: { camera: true, microphone: true, screen_share: true },
+  });
+  state.mediaConfig = adaptor.media_config || state.mediaConfig;
+  state.mediaAuthToken = adaptor.media_auth_token || null;
+  if (adaptor.endpoints?.length) state.endpoints = adaptor.endpoints;
+
+  if (adaptor.admission === 'waiting_room') {
+    setStatus('重连成功，但需重新等候主持人允许入会…');
+    return;
+  }
+  if (adaptor.admission === 'rejected') {
+    setStatus(adaptor.reason || '重连后未能进入会议', false);
+    return;
+  }
+
+  const joined = await wsCall('joinGroup', {
+    group_id: state.meetingId,
+    ...identity,
+    media_auth_token: adaptor.media_auth_token,
+  });
+  applySnapshot(joined);
+  setStatus(`已重新入会（${state.members.size} 人在会），正在重建媒体频道…`);
+  // The signalling plane is back; only now does the media channel follow.
+  await joinChannel(state.meetingId);
+  publishControl();
+  setStatus(`重连完成（${state.members.size} 人在会）`);
 }
 
 function wsCall(op, params) {
@@ -433,6 +656,7 @@ function onGroupMessage({ from, data }) {
 }
 
 function onKickedOut(params) {
+  state.leaving = true;
   setStatus(params?.reason || '你已被移出会议', false);
   stopEverything();
   setTimeout(() => window.native.openPage('openmeet://page/welcome'), 1500);
@@ -719,6 +943,7 @@ function stopEverything() {
 }
 
 document.getElementById('leave').addEventListener('click', async () => {
+  state.leaving = true;
   try {
     if (state.ws?.readyState === WebSocket.OPEN) {
       await wsCall('leaveChannel', {}).catch(() => undefined);
@@ -822,8 +1047,13 @@ function renderWaitingRoom() {
   showSignallingLine();
 
   try {
-    await wsConnect(server);
-    setStatus(`信令已连接 ${server}，正在请求入会…`);
+    // A single verified address at boot — the join page already probed it.
+    // Racing earns its keep from here on, where `endpoints` is known.
+    const winner = await connectWithRace([server]);
+    adoptSocket(winner.ws);
+    state.serverUrl = winner.url;
+    state.connected = true;
+    setStatus(`信令已连接 ${state.serverUrl}，正在请求入会…`);
     await wsCall('login', {
       user_id: state.userId,
       nickname: state.nickname,

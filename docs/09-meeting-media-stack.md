@@ -126,10 +126,11 @@ Phase 8 只实现了第 1、3、7 步；Phase 10 补上第 2 步（业务面）�
 | 1 | `login` → TIMLogin | OBSERVED（导入表） | `login` op，WS 连接即登录 | ✅ Phase 8 |
 | 2 | `join_meeting` 业务请求(tquic) → `JoinMeetingResponseAdaptor` | OBSERVED（`xcast_join_meeting_req/rsp` 字符串 + §5 的 `MediaConfig*`/`ImConfig` 类型） | `joinMeeting` op，返回 `JoinMeetingAdaptor`：`admission` + `media_config` + `im_config` + `media_auth_token` + `endpoints` | ✅ Phase 10 |
 | 3 | `ApplyJoinGroup`（群=会议号） | OBSERVED（`[im_group] ApplyJoinGroup` 日志） | `joinGroup`，**须带第 2 步发的令牌**，否则拒绝 | ✅ Phase 8，令牌要求 Phase 10 |
-| 4 | 多阶段接入地址竞速 | OBSERVED（`PereStageData`/`PereStageAddrData`/`OnNetworkAccessPereConnection`） | 第 2 步返回 `endpoints[]`，但客户端仍取加入页手填的那一个 | ❌ **Phase 11** |
+| 4 | 多阶段接入地址竞速 | OBSERVED（`PereStageAddrData`/`OnNetworkAccessPereConnection`） | `connectWithRace()`：按 `endpoints[]` 依次发起，相邻候选间隔 `staggerMs=250ms`，首个成功者胜出并**报告胜出地址** | ✅ Phase 11 |
 | 5 | `xcast_join_channel` + `StartMediaJoinTimeoutTimer` | OBSERVED（方法名） | `joinChannel`；**无超时保护**，服务端 await 可无限挂起 | ⚠️ 只做了一半 |
 | 6 | `OnXcastJoinSuccess` → `IMeetingEventSubscriber` | OBSERVED（`OnXcastJoinSuccess`；接口名） | 无统一事件订阅抽象，散装 `onWire` switch | ❌ 结构性缺口 |
 | 7 | `StartXcastHeartBeat` | OBSERVED | ws ping/pong，15s | ✅ Phase 8 |
+| 8 | `IXcastReconnectDelegate` → `rejoin_channel_on_xmpp_join_success_` | OBSERVED（日志串 + 委托名） | `reconnectLoop()`：退避重连 → **重新做准入拿新令牌** → `joinGroup` → `joinChannel`。信令面先恢复，媒体面跟随 | ✅ Phase 11 |
 
 **第 2 步为什么必须存在**（不是"顺手加个接口"）：
 
@@ -145,6 +146,16 @@ Phase 8 只实现了第 1、3、7 步；Phase 10 补上第 2 步（业务面）�
 SSO/anycast 寻址、`RefreshMediaAuth` 周期刷新、`RedirectMediaRoom` 节点重定向。
 前两者指向腾讯服务端基础设施；后两者在单机自建 SFU 下没有对应物（只有一个节点，
 无需重定向；无外部鉴权体系，无需刷新）。
+
+**Phase 11 补充说明（竞速与重连的分工）**：
+
+- 竞速解决的是「**地址不对**」，重连解决的是「**连接断了**」。两者不能互相替代：
+  断线后只知道上一个地址，不能证明它还活着，所以要按 `endpoints[]` 再竞速一遍。
+- 重连**必须重做准入**（`joinMeeting`），不能拿旧令牌直接 `joinGroup`：
+  令牌是一次性且绑定连接的，新连接天然没有令牌。这条约束反过来保证
+  「信令面是权威」——回来的客户端要和所有其他人一样从准入开始。
+- 角色是**按连接**而非按人的状态。重连后回到参会者，要联席主持得主持人再设一次。
+  这与 WeMeet 一致性未知，但符合它「一切状态经信令面广播」的形态。
 
 ## 7. 会中控制操作清单（OBSERVED，日志标签串）
 
