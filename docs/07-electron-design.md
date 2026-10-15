@@ -674,26 +674,85 @@ apps/desktop/src/main.ts
 
 ## 11. 与 WeMeet 的逐项对照总表
 
-| 维度 | WeMeet | 复刻（Electron + TS） |
+> **数值口径**：WeMeet 一侧全部来自对 3.45.10.411 的静态实测（见 [00-README.md](00-README.md)
+> 复核记录）；OpenMeet 一侧为 **Phase 11（2026-10-15）时的代码实测**，不是设计意图。
+> 两者数字不同多数是业务体量差异，不代表机制缺失——机制是否实现单独标注。
+> 本表上一版有三处事实错误（存储、模块分组、子模块注册）与两处过时数字，已在下表订正。
+
+### 11.1 逐项对照
+
+| 维度 | WeMeet（实测） | OpenMeet（实测） | 机制状态 |
+|---|---|---|---|
+| 启动器 | 原生 exe + Detours 注入 | `main.ts` + 版本化运行时（`runtime/active.json`） | ✅ 已实现 |
+| 模块 ABI | `CreateWMModule` + shared_ptr | `createRequire` + CJS 工厂 | ✅ 已实现（**非 `import()`**，见下注） |
+| 模块生命周期 | vtbl `Initialize/Process/Type/Run` | `init/processName/moduleType/run` | ✅ 已实现 |
+| 模块分组 | 8 个 group DLL，`Activate`/`Deactivate` 成对生命周期 | 5 个模块目录组（`built_in_apps`/`core`/`home`/`inmeeting`/`meetlog`） | ❌ **无 group 包、无生命周期钩子** |
+| 子模块注册 | `__register_nx_widget_*` / `__register_nx_entry_*` 导出符号 | —— | ❌ **未实现**（上一版写的 `registry.registerEntry` 并不存在） |
+| Manifest | 52 个（51 子模块 + 1 根模块），14 字段 | 8 个子模块、**无根模块 manifest** | ⚠️ schema 齐全（含 `contributesid`、`activation_app_model_events`），体量差 6 倍 |
+| 路由 | 773 个 `wemeet://` scheme（541 `exported` / 14 带 `platform`） | `openmeet://`，同匹配策略（前缀 + 精确 + `exported` 校验） | ✅ 已实现 |
+| 扩展点 | **115** 个 `contributes:` 点（子模块 113 + 根 8） | `ExtensionPointRegistry` 已实现，**实际仅 2 个点**被使用 | ⚠️ 机制 ✅，目录与**三个所有权机制** ❌（见 11.3） |
+| 触发器 | **33 种** `activation_events`（73 条声明） | 事件总线 + 按需 `require()`，**实际 3 种** | ⚠️ 机制 ✅，数量为业务体量差异 |
+| 构建过滤 | `exclude_build` channel/platform | `tools/stage-modules.mjs` 构建期 + 运行期校验 | ✅ 已实现（4 目标矩阵实测一致） |
+| 服务宿主 | `services.config.json`（`module_name`/`host_name`/`run_type`/`services`） | `services.json` 同契约 + `ServiceHost`（2 宿主：utility / signal） | ✅ 已实现 |
+| 多进程 | 服务宿主 + **模块级** `CreateWMProcess` + `--module` / `--process_model` | 仅服务宿主走 `utilityProcess.fork()` | ⚠️ 服务宿主 ✅；**UI 模块全在主进程** |
+| IPC | libuv 命名管道 + `ipc_message_impl` 自定义帧 | Node `net` 命名管道 + 长度前缀 JSON 帧（`ipc/frame.ts`） | ✅ 形状保留 |
+| Web 引擎 | TBS/Chromium 132 + OSR 渲染到 Qt 控件 | Electron 自带 Chromium | 🔁 载体替换（有意） |
+| JS 桥 | `__wmJSCallNativeTemp` + 24 个 `com.wemeet.jsbridge.*` 命名空间 | `contextBridge` + 域插件 + **按 origin 白名单**；已实现 **6 个域**（`app`/`device`/`window`/`navigate`/`meeting`/`meetlog`） | ⚠️ 等价设计，命名空间覆盖 6/24 |
+| 资源 | "meet" FlatBuffers / qres / wres(zip) / pak(v5) 四种容器 | JSON i18n + 限定符索引（lang/dark/density） | ⚠️ 只做了语义层，**4 种二进制容器均未解** |
+| 存储 | WCDB（SQLite fork） | **sql.js（WASM）**，落盘 `userData/meetlog.sqlite` | ✅ 已实现（上一版写 better-sqlite3/electron-store 有误，两者都不是实际依赖） |
+| 崩溃上报 | Bugly + Crashpad | —— | ❌ 未接入（`crashReporter` 在代码中 0 引用） |
+| 媒体引擎 | XCast：device→filter→analyzer→stream 管线 | werift 裸 RTP 转发（逐订阅者×发布者建服务端 PC） | ⚠️ SFU 模型 ✅；**无可插拔 filter**（美颜/降噪/虚化） |
+| 反注入守卫 | `payload.dll` 黑名单 + 自杀 | —— | 🚫 **不复刻**（商业保护） |
+| 注入 | Detours + `WeMeetInjectKey2025` | —— | 🚫 **不复刻** |
+| 国密/私有协议 | libTencentSM / tquic | —— | 🚫 **不复刻** |
+
+> **模块 ABI 注记**：设计原文写的是"动态 `import()`"。实际实现用 `createRequire` + CJS
+> ——kernel 编译为 CommonJS，`tsc` 会把 `import(url)` 转译成 `require("file://…")` 而失败。
+> loader.ts 内已注释标记。改 ESM 时需回看。
+
+### 11.2 偏离的五种性质
+
+对上表做一次归类很重要：**五种偏离的严重程度完全不同**，混在一张表里看会得出错误结论。
+
+| 类别 | 含义 | 本项目条目 | 严重度 |
+|---|---|---|---|
+| **① 载体替换** | 换技术栈实现，架构形状不变 | Web 引擎（CEF→Electron）、UI（Qt6+nxui→HTML）、WCDB→sql.js | 无 —— 这是项目立意本身 |
+| **② 传输层替换** | 换传输，语义保留 | tquic QUIC→WS JSON-RPC、libuv 管道→Node `net` 管道、XMPP stanza→WS 群组消息 | 无 —— [09](09-meeting-media-stack.md) §9 逐条标注了保真点 |
+| **③ 做了一半** | 有明确逆向依据，尚未覆盖 | `StartMediaJoinTimeoutTimer`（媒体入面无超时保护）、`IMeetingEventSubscriber`（无统一事件订阅抽象）、模块级 single/multi 进程模型、group 包生命周期 | 中 —— 有 OBSERVED 证据支撑，属实打实的欠账 |
+| **④ 明确不做** | 逆向有，但划入边界 | 注入/反注入、对接腾讯服务端、国密、protobuf 字节兼容、XMPP 协议本身、SSO/anycast 寻址、`RefreshMediaAuth`、`RedirectMediaRoom`、代码签名与自动更新 | 无 —— 边界声明已写明 |
+| **⑤ 自定行为** | **我们替 WeMeet 决定了它怎么做** | 见 11.3 | **高 —— 且检查表看不见** |
+
+### 11.3 两处不能按数量追的缺口
+
+**扩展点：115 vs 2 是业务体量差异，不该追。**
+8 个模块撑不出 113 个有意义的扩展点。真正该补的是 [03](03-module-system.md) §4 里的
+三个**机制**，目前一个都没实现：
+
+| 机制 | WeMeet 形态 | OpenMeet 现状 |
 |---|---|---|
-| 启动器 | 原生 exe + Detours 注入 | `main.ts` + 版本目录选择 |
-| 模块 ABI | `CreateWMModule` + shared_ptr | 动态 `import()` + `createModule()` 工厂 |
-| 模块生命周期 | vtbl `Initialize/Process/Type/Run` | `init/processName/moduleType/run` 接口 |
-| 模块分组 | 8 个 group DLL，`Activate/Deactivate` | 5 个 workspace 包，`activate()/deactivate()` |
-| 子模块注册 | `__register_nx_widget_*` 导出符号 | `registry.registerEntry(name, factory)` |
-| Manifest | 52 个 JSON，14 字段 | 同 schema（TS 类型 + zod 校验） |
-| 路由 | 773 个 `wemeet://` scheme | `openmeet://` scheme，同匹配策略 |
-| 扩展点 | 50 个 `contributes:` 点 | `ExtensionPointRegistry`，同 id 语法 |
-| 懒加载 | 36 种 `activation_events` | 事件总线 + 动态 `import()` |
-| 构建过滤 | `exclude_build` channel/platform | 构建期脚本 + 运行期校验 |
-| 服务宿主 | `services.config.json` | `services.json` + `ServiceHost` |
-| 多进程 | `CreateWMProcess` + `--module` | `utilityProcess.fork()` |
-| IPC | libuv 命名管道 + 自定义帧 | Node `net` 命名管道 + MessagePort |
-| Web 引擎 | TBS/Chromium 132 + OSR | Electron 自带 Chromium |
-| JS 桥 | `__wmJSCallNativeTemp` + 24 命名空间 | `contextBridge` + 域插件 + 白名单 |
-| 资源 | "meet" fb / qres / aapt fb | JSON i18n + 限定符索引 |
-| 存储 | WCDB (SQLite fork) | better-sqlite3 / electron-store |
-| 崩溃上报 | Bugly + Crashpad | `crashReporter` |
-| 反注入守卫 | payload.dll 黑名单 + 自杀 | **不复刻**（商业保护） |
-| 注入 | Detours + WeMeetInjectKey2025 | **不复刻** |
-| 国密/私有协议 | libTencentSM / tquic | **不复刻** |
+| `contributesid` | 4 个模块声明自己**拥有**哪些扩展点，可反向查询 | schema 接受该字段，但**无任何代码消费**（`points.ts` 里只出现在注释） |
+| 场景限定前缀 | `in_meeting:contributes:inmeeting.topbar_addon_apps` —— 扩展点只在某场景存在 | ❌ 完全没有这个概念 |
+| `platform` / `support` 双词汇 | 场景模型（`OS_DESKTOP`）与构建模型（`OS_WIN`）**两代词汇并存** | 统一成 `desktop`，**把一个真实的兼容坑抹平了** |
+
+**媒体引擎：XCast 管线框架 vs 裸转发。**
+`xcast_add_device/filter/analyzer/custom_filter/stream` 是 GStreamer 式管线，
+即"在媒体流上挂可插拔处理器"。werift 只做 RTP 转发，没有这层抽象。
+美颜、降噪、背景虚化、水印都挂不上去——而这恰恰是真实会议产品差异最大的地方。
+
+### 11.4 ⑤ 自定行为清单（最不可量化的一类）
+
+以下条目**表面是"补齐逆向缺口"，实际是我们发明了 WeMeet 的行为**。
+逆向文档里对应项多标注为 UNKNOWN（本项目自定），但值得单独列账：
+
+| 项 | 逆向状态 | 本项目自定规则 |
+|---|---|---|
+| 主持人继任 | **UNKNOWN**（从未观测到） | 最老的联席接任；无联席则最老的参会者接任 |
+| 媒体参数下调 | 无对应证据 | ≥6 人时下发 320×180@200kbps。真实部署应看**实测带宽与 SFU 出口预算**，不是人头数 |
+| 角色归属 | 无对应证据 | **按连接而非按人**：重连后回到参会者，需主持人重设 |
+| 准入策略 | `OnWaitingRoomJoin` 证明三态存在，细则 UNKNOWN | 关闭等候室即**放行全部队列**；群销毁即清空队列与开关 |
+| 准入令牌 | 无对应证据 | 一次性、绑定连接、群销毁即失效 |
+| SFU 部署 | XCast 是中心节点集群 | **单进程内 SFU**，无水平扩展、无多节点重定向 |
+| 媒体订阅模型 | 逐发布者订阅（由 PLI-on-subscribe 推断） | 逐 (订阅者 × 发布者) 建服务端 PC，无 simulcast 层选择 |
+
+**结论**：①②④ 是有意为之且已在边界声明里写明；③ 是可以按证据逐条还清的欠账；
+⑤ 是这个项目与"逆向结论"之间最实质的边界——检查表上看不见它，只能靠逐条追问。

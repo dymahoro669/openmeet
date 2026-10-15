@@ -1,0 +1,32 @@
+docs/07 §11: rebuild the WeMeet comparison table from measured data
+
+The previous table predated the verification pass and had drifted from
+what the code actually does. Three of its claims were wrong, not merely
+stale:
+
+  - storage listed better-sqlite3 / electron-store; neither is a
+    dependency. It is sql.js (WASM), chosen because Electron 33 embeds
+    Node 20 and therefore has no node:sqlite
+  - submodule registration listed registry.registerEntry(); no such
+    function exists in the loader
+  - the five module directories were described as workspace packages
+    carrying activate/deactivate hooks - two different things conflated
+
+Plus two outdated counts: 50 extension points and 36 activation events,
+where docs/00 had already corrected these to 115 and 33.
+
+Adds the four sections the old single table had no room for:
+
+  11.2 how each deviation is classified - carrier swap, transport swap,
+       half-done, deliberately out of scope, or invented-by-us
+  11.3 the two gaps that must not be chased by count: the extension
+       point ownership mechanisms (contributesid, scene-scoped
+       prefixes, the dual platform/support vocabulary) and the XCast
+       pipeline's pluggable filters
+  11.4 the behaviours we invented rather than reversed - host
+       succession, the bitrate downshift threshold, per-connection
+       roles, admission policy. These are invisible to a checklist and
+       are the real boundary between "reverse-engineered conclusion"
+       and "our design"
+
+Verified: file is valid UTF-8, all stale rows gone, 182 unit tests still pass.
